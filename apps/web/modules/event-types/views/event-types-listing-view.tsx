@@ -33,7 +33,10 @@ import {
 import { EmptyScreen } from "@calcom/ui/components/empty-screen";
 import { Label, Switch, TextField } from "@calcom/ui/components/form";
 import { HorizontalTabs } from "@calcom/ui/components/navigation";
+import { ShareLink } from "@calcom/ui/components/share";
 import { Skeleton } from "@calcom/ui/components/skeleton";
+import { DashboardActivationChecklist } from "@calcom/web/components/DashboardActivationChecklist";
+import { CreatedEventTypeDialog } from "@calcom/web/modules/event-types/components/CreatedEventTypeDialog";
 import { showToast } from "@calcom/ui/components/toast";
 import { Tooltip } from "@calcom/ui/components/tooltip";
 import {
@@ -300,6 +303,25 @@ export const InfiniteEventTypeList = ({
   const [privateLinkCopyIndices, setPrivateLinkCopyIndices] = useState<Record<string, number>>({});
 
   const utils = trpc.useUtils();
+  const { data: user } = trpc.viewer.me.get.useQuery();
+  const updateProfile = trpc.viewer.me.updateProfile.useMutation({
+    onSuccess: () => {
+      utils.viewer.me.get.refetch();
+    }
+  });
+  
+  const handleCopyLink = () => {
+    const metadata = user?.metadata as Record<string, any> | null;
+    if (user && !metadata?.firstLinkShared) {
+      updateProfile.mutate({
+        metadata: {
+          ...(metadata || {}),
+          firstLinkShared: true,
+        }
+      });
+    }
+  };
+
   const mutation = trpc.viewer.loggedInViewerRouter.eventTypeOrder.useMutation({
     onError: async (err) => {
       console.error(err.message);
@@ -632,17 +654,13 @@ export const InfiniteEventTypeList = ({
                                   />
                                 </Tooltip>
 
-                                <Tooltip content={t("copy_link")}>
-                                  <Button
-                                    color="secondary"
-                                    variant="icon"
-                                    StartIcon="link"
-                                    onClick={() => {
-                                      showToast(t("link_copied"), "success");
-                                      copyToClipboard(calLink);
-                                    }}
-                                  />
-                                </Tooltip>
+                                <ShareLink 
+                                  url={calLink} 
+                                  eventTypeId={type.id} 
+                                  userId={type.userId} 
+                                  tooltip={t("copy_link")} 
+                                  onCopy={handleCopyLink}
+                                />
 
                                 {isPrivateURLEnabled && (
                                   <Tooltip content={t("copy_private_link_to_event")}>
@@ -742,7 +760,15 @@ export const InfiniteEventTypeList = ({
                       </div>
                     </div>
                   </div>
-                  <div className="mx-5 flex min-w-9 sm:hidden">
+                  <div className="mx-5 flex items-center gap-2 sm:hidden">
+                    {!isManagedEventType && (
+                      <ShareLink 
+                        url={calLink} 
+                        eventTypeId={type.id} 
+                        userId={type.userId} 
+                        onCopy={handleCopyLink}
+                      />
+                    )}
                     <Dropdown>
                       <DropdownMenuTrigger asChild data-testid={`event-type-options-${type.id}`}>
                         <Button type="button" variant="icon" color="secondary" StartIcon="ellipsis" />
@@ -758,18 +784,6 @@ export const InfiniteEventTypeList = ({
                                   StartIcon="external-link"
                                   className="w-full rounded-none">
                                   {t("preview")}
-                                </DropdownItem>
-                              </DropdownMenuItem>
-                              <DropdownMenuItem className="outline-none">
-                                <DropdownItem
-                                  data-testid={`event-type-duplicate-${type.id}`}
-                                  onClick={() => {
-                                    navigator.clipboard.writeText(calLink);
-                                    showToast(t("link_copied"), "success");
-                                  }}
-                                  StartIcon="clipboard"
-                                  className="w-full rounded-none text-left">
-                                  {t("copy_link")}
                                 </DropdownItem>
                               </DropdownMenuItem>
                             </>
@@ -985,11 +999,13 @@ const InfiniteScrollMain = ({
 
   return (
     <>
+      <DashboardActivationChecklist />
       {eventTypeGroups.length > 1 && <HorizontalTabs tabs={tabs} />}
       {eventTypeGroups.length >= 1 && <InfiniteTeamsTab activeEventTypeGroup={activeEventTypeGroup[0]} />}
       {eventTypeGroups.length === 0 && <CreateFirstEventTypeView slug={profiles[0].slug ?? ""} />}
       <EventTypeEmbedDialog />
       {searchParams?.get("dialog") === "duplicate" && <DuplicateDialog />}
+      {searchParams?.get("dialog") === "created" && <CreatedEventTypeDialog />}
     </>
   );
 };

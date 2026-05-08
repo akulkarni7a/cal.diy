@@ -26,7 +26,7 @@ import { useOnboardingStore } from "../store/onboarding-store";
 
 export function OnboardingCompleteView() {
   const router = useRouter();
-  const { createdEventType } = useOnboardingStore();
+  const { teams } = useOnboardingStore();
 
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center text-center">
@@ -37,7 +37,7 @@ export function OnboardingCompleteView() {
       <h1 className="text-emphasis text-2xl font-bold">You're all set!</h1>
 
       <p className="text-default mt-3 text-base">
-        Your {createdEventType?.title ?? "event type"} has been created.
+        Your event type has been created.
         You can manage your event types and settings from the dashboard.
       </p>
 
@@ -77,7 +77,7 @@ export function OnboardingCompleteView() {
         </Button>
 
         <Button
-          variant="outline"
+          color="secondary"
           className="w-full"
           onClick={() => router.push("/event-types")}
         >

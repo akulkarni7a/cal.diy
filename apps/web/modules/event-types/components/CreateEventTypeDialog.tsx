@@ -77,13 +77,7 @@ export function CreateEventTypeDialog({ profileOptions }: { profileOptions: Prof
   const permissions = teamProfile?.permissions ?? { canCreateEventType: false };
 
   const onSuccessMutation = (eventType: EventType) => {
-    router.replace(`/event-types/${eventType.id}${teamId ? "?tabName=team" : ""}`);
-    showToast(
-      t("event_type_created_successfully", {
-        eventTypeTitle: eventType.title,
-      }),
-      "success"
-    );
+    router.replace(`/event-types?dialog=created&id=${eventType.id}`);
   };
 
   const onErrorMutation = (err: string) => {

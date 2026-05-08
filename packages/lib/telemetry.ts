@@ -19,7 +19,15 @@ export const telemetryEventTypes = {
   slugReplacementAction: "slug_replacement_action",
   org_created: "org_created",
   license_key_created: "license_key_created",
+  link_copied: "link_copied",
 };
+
+export function telemetryEvent(event: string, data?: Record<string, unknown>) {
+  if (typeof window !== "undefined") {
+    console.log(`[Telemetry] ${event}`, data);
+    // In a real implementation this would post to an analytics endpoint
+  }
+}
 
 export function collectPageParameters(
   route?: string,
@@ -36,7 +44,7 @@ export function collectPageParameters(
 }
 
 
-export const nextCollectBasicSettings: CollectOpts = {
+export const nextCollectBasicSettings: any = {
   drivers: [
     process.env.CALCOM_TELEMETRY_DISABLED === "1" || process.env.NEXT_PUBLIC_IS_E2E === "1"
       ? undefined

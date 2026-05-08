@@ -3,6 +3,8 @@ import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { SchedulingType } from "@calcom/prisma/enums";
 import classNames from "@calcom/ui/classNames";
 import { Badge } from "@calcom/ui/components/badge";
+import { ShareLink } from "@calcom/ui/components/share";
+import { trpc } from "@calcom/trpc/react";
 import { Button } from "@calcom/ui/components/button";
 import { ButtonGroup } from "@calcom/ui/components/buttonGroup";
 import { VerticalDivider } from "@calcom/ui/components/divider";
@@ -70,6 +72,26 @@ function EventTypeSingleLayout({
   const eventTypesLockedByOrg = eventType.team?.parent?.organizationSettings?.lockEventTypeCreationForUsers;
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+
+  const utils = trpc.useUtils();
+  const { data: user } = trpc.viewer.me.get.useQuery();
+  const updateProfile = trpc.viewer.me.updateProfile.useMutation({
+    onSuccess: () => {
+      utils.viewer.me.get.refetch();
+    }
+  });
+
+  const handleCopyLink = () => {
+    const metadata = user?.metadata as Record<string, any> | null;
+    if (user && !metadata?.firstLinkShared) {
+      updateProfile.mutate({
+        metadata: {
+          ...(metadata || {}),
+          firstLinkShared: true,
+        }
+      });
+    }
+  };
 
   const hasPermsToDelete =
     currentUserMembership?.role !== "MEMBER" ||
@@ -170,17 +192,14 @@ function EventTypeSingleLayout({
                 )}
 
                 {!isPlatform && (
-                  <Button
-                    color="secondary"
-                    variant="icon"
-                    StartIcon="link"
+                  <ShareLink
+                    url={permalink}
+                    eventTypeId={eventType.id}
+                    userId={user?.id}
                     tooltip={t("copy_link")}
                     tooltipSide="bottom"
                     tooltipOffset={4}
-                    onClick={() => {
-                      navigator.clipboard.writeText(permalink);
-                      showToast("Link copied!", "success");
-                    }}
+                    onCopy={handleCopyLink}
                   />
                 )}
                 {!isPlatform && (
