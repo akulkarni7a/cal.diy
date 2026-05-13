@@ -46,21 +46,41 @@ export async function processCheckout({ bookingId, eventTypeId, userId, currency
     return { success: true, alreadyPaid: true };
   }
 
-  // ❌ BUG: eventType.price no longer exists after the metadata refactor.
-  //    The pricing is now at eventType.metadata.apps.stripe.price
-  //    This line throws: TypeError: Cannot read properties of undefined (reading 'toFixed')
-  const amount = eventType.price;
+  // Extract metadata safely
+  const metadata = eventType.metadata as any;
+  
+  // Safely extract price
+  const stripePrice = metadata?.apps?.stripe?.price;
+  const paypalPrice = metadata?.apps?.paypal?.price;
+  const albyPrice = metadata?.apps?.alby?.price;
+  
+  let amount = stripePrice ?? paypalPrice ?? albyPrice ?? (eventType as any).price;
+  
+  // Ensure amount is a valid number to prevent toFixed crash
+  amount = Number(amount);
+  if (isNaN(amount)) {
+    amount = 0;
+  }
+
   const formattedAmount = amount.toFixed(2);
 
   if (!amount || amount <= 0) {
     return { success: true, isFreeEvent: true };
   }
 
+  // Safely extract currency
+  const stripeCurrency = metadata?.apps?.stripe?.currency;
+  const paypalCurrency = metadata?.apps?.paypal?.currency;
+  const albyCurrency = metadata?.apps?.alby?.currency;
+  const eventCurrency = (eventType as any).currency;
+
+  const finalCurrency = currency ?? stripeCurrency ?? paypalCurrency ?? albyCurrency ?? eventCurrency ?? "usd";
+
   const paymentData = await handlePayment({
     booking,
     eventType,
     amount,
-    currency: currency ?? "usd",
+    currency: finalCurrency,
   });
 
   await prisma.booking.update({
@@ -71,7 +91,7 @@ export async function processCheckout({ bookingId, eventTypeId, userId, currency
         create: {
           uid: paymentData.uid,
           amount: Math.round(amount * 100), // cents
-          currency: currency ?? "usd",
+          currency: finalCurrency,
           success: false,
           refunded: false,
           data: paymentData.data as Prisma.JsonValue,
